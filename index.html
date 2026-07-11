@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gold Price Calculator (Pakistan)</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 1000px; margin: 20px auto; padding: 20px; background: linear-gradient(to bottom, #f0f4f8, #e8f0f8); }
+        .container { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); }
+        h1 { color: #1e3a8a; text-align: center; }
+        label { display: inline-block; width: 280px; font-weight: bold; }
+        input[type="number"] { width: 180px; padding: 8px; border: 1px solid #ccc; border-radius: 4px; }
+        button { padding: 8px 16px; background: #2563eb; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        button:hover { background: #1d4ed8; }
+        .live-btn { background: #16a34a; }
+        .section { margin: 25px 0; padding: 15px; background: #f8fafc; border-radius: 8px; }
+        table { width: 100%; border-collapse: collapse; margin: 15px 0; }
+        th, td { padding: 12px; text-align: left; border: 1px solid #cbd5e1; }
+        th { background: #e0f2fe; text-align: left; font-weight: bold; }
+        .purity { font-weight: bold; color: #1e40af; }
+        .k21 { color: #1e40af; font-weight: bold; }
+        .result { background: #ecfdf5; padding: 15px; border-radius: 8px; border-left: 5px solid #10b981; font-size: 1.1em; }
+        .note { background: #fefce8; padding: 15px; border-radius: 8px; border: 1px solid #facc15; margin-top: 20px; font-size: 0.95em; }
+        .grand-total { font-size: 1.4em; color: #166534; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🥇 Gold Price Calculator (Pakistan)</h1>
+        
+        <div class="section">
+            <h2>Rate Inputs</h2>
+            <div>
+                <label>Gold Price per Troy Ounce (USD):</label>
+                <input type="number" id="goldUsd" step="0.01" value="4120">
+                <button onclick="fetchLiveGold()" class="live-btn">Fetch Live Gold</button>
+            </div>
+            <div>
+                <label>USD to PKR Rate:</label>
+                <input type="number" id="usdPkr" step="0.01" value="278">
+                <button onclick="fetchLiveExchange()" class="live-btn">Fetch Live USD/PKR</button>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>Current Gold Prices in PKR</h2>
+            <table id="priceTable">
+                <thead>
+                    <tr>
+                        <th>Purity</th>
+                        <th>1 Gram</th>
+                        <th>10 Grams</th>
+                        <th>1 Tola (11.664 Grams)</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <div class="section">
+            <h2>Jewellery Calculator</h2>
+            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px;">
+                <div>
+                    <label>Weight (g):</label><br>
+                    <input type="number" id="jewelryWeight" step="0.01" value="" oninput="calculateJewelry()">
+                </div>
+                <div>
+                    <label>Purity:</label><br>
+                    <select id="purity" onchange="calculateJewelry()">
+                        <option value="1.00">24K</option>
+                        <option value="0.9167">22K</option>
+                        <option value="0.875">21K</option>
+                        <option value="0.75">18K</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Making (PKR):</label><br>
+                    <input type="number" id="makingCharges" step="1" value="" oninput="calculateJewelry()">
+                </div>
+            </div>
+            <div id="jewelryResult" class="result" style="margin-top: 15px;"></div>
+        </div>
+
+        <div class="note">
+            <strong>Conversion Notes:</strong><br>
+            1 Tola = 12 Masha<br>
+            1 Masha = 8 Ratti<br>
+            1 Masha = 0.972 grams<br>
+            1 Ratti = 0.1215 grams<br>
+            1 Troy Ounce = 31.1035 grams<br><br>
+            Wastage: 2 Masha per Tola
+        </div>
+    </div>
+
+    <script>
+        const GRAMS_PER_OUNCE = 31.1034768;
+        const TOLA_GRAMS = 11.664;
+        const MASHA_GRAMS = 0.972;
+
+        async function fetchLiveGold() {
+            const input = document.getElementById('goldUsd');
+            try {
+                const res = await fetch('https://api.gold-api.com/price/XAU');
+                if (res.ok) {
+                    const data = await res.json();
+                    input.value = data.price || data.rate || input.value;
+                }
+            } catch(e) {
+                alert('Live gold fetch failed. Use manual value.');
+            }
+            updateAll();
+        }
+
+        async function fetchLiveExchange() {
+            const input = document.getElementById('usdPkr');
+            try {
+                const res = await fetch('https://open.er-api.com/v6/latest/USD');
+                const data = await res.json();
+                if (data.rates && data.rates.PKR) {
+                    input.value = data.rates.PKR.toFixed(2);
+                }
+            } catch(e) {
+                alert('Live exchange rate fetch failed. Use manual.');
+            }
+            updateAll();
+        }
+
+        function calculatePrices() {
+            const goldUsd = parseFloat(document.getElementById('goldUsd').value) || 4120;
+            const usdPkr = parseFloat(document.getElementById('usdPkr').value) || 278;
+
+            const usdPerGram = goldUsd / GRAMS_PER_OUNCE;
+            const pkrPerGram24k = usdPerGram * usdPkr;
+
+            const purities = [
+                {name: '24K', factor: 1.00},
+                {name: '22K', factor: 22/24},
+                {name: '21K', factor: 21/24},
+                {name: '18K', factor: 18/24}
+            ];
+
+            let tbody = document.querySelector('#priceTable tbody');
+            tbody.innerHTML = '';
+
+            purities.forEach(p => {
+                const perGram = Math.round(pkrPerGram24k * p.factor);
+                const per10 = Math.round(perGram * 10);
+                const perTola = Math.round(perGram * TOLA_GRAMS);
+                const row = document.createElement('tr');
+                const is21k = p.name === '21K';
+                row.innerHTML = `
+                    <td class="purity">${p.name}</td>
+                    <td ${is21k ? 'class="k21"' : ''}>PKR ${perGram.toLocaleString('en-US')}</td>
+                    <td ${is21k ? 'class="k21"' : ''}>PKR ${per10.toLocaleString('en-US')}</td>
+                    <td ${is21k ? 'class="k21"' : ''}>PKR ${perTola.toLocaleString('en-US')}</td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        function calculateJewelry() {
+            const weightG = parseFloat(document.getElementById('jewelryWeight').value) || 0;
+            const making = parseFloat(document.getElementById('makingCharges').value) || 0;
+            const purityFactor = parseFloat(document.getElementById('purity').value) || 1;
+            if (weightG <= 0) {
+                document.getElementById('jewelryResult').innerHTML = '';
+                return;
+            }
+
+            const tolas = weightG / TOLA_GRAMS;
+            const wastageMasha = tolas * 2;
+            const wastageG = wastageMasha * MASHA_GRAMS;
+            const billableG = weightG + wastageG;
+
+            const goldUsd = parseFloat(document.getElementById('goldUsd').value) || 4120;
+            const usdPkr = parseFloat(document.getElementById('usdPkr').value) || 278;
+            const pkrPerGram24k = (goldUsd / GRAMS_PER_OUNCE) * usdPkr;
+            const pkrPerGram = pkrPerGram24k * purityFactor;
+
+            const goldCost = billableG * pkrPerGram;
+            const total = goldCost + making;
+
+            document.getElementById('jewelryResult').innerHTML = `
+                <strong>Jewellery Calculation:</strong><br>
+                Net Weight: ${weightG.toFixed(3)} grams<br>
+                Wastage: ${wastageG.toFixed(3)} grams (${wastageMasha.toFixed(1)} masha)<br>
+                Total Weight: ${billableG.toFixed(3)} grams<br><br>
+                <strong>Purity: ${document.getElementById('purity').selectedOptions[0].text}</strong><br>
+                Gold Rate (per g): PKR ${Math.round(pkrPerGram).toLocaleString('en-US')}<br>
+                Gold Cost: PKR ${Math.round(goldCost).toLocaleString('en-US')}<br>
+                Making Charges: PKR ${making.toLocaleString('en-US')}<br>
+                <span style="font-size:1.4em;color:#166534;font-weight:bold;">Grand Total: PKR ${Math.round(total).toLocaleString('en-US')}</span>
+            `;
+        }
+
+        function updateAll() {
+            calculatePrices();
+            calculateJewelry();
+        }
+
+        ['goldUsd', 'usdPkr', 'jewelryWeight', 'makingCharges', 'purity'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.addEventListener(id === 'purity' ? 'change' : 'input', updateAll);
+            }
+        });
+
+        window.onload = () => {
+            updateAll();
+        };
+    </script>
+</body>
+</html>
